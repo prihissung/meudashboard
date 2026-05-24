@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Dashboard de acompanhamento de métricas diárias, integrado ao GitHub, Clima e Hub Pessoal." />
+    <title>Smart Personal Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #09090b;
+            --card-bg: rgba(24, 24, 27, 0.6);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #fafafa;
+            --text-muted: #a1a1aa;
+            
+            --accent-1: #ec4899; /* Rosa para Inspiração */
+            --accent-2: #f8fafc; /* Branco/Cinza para GitHub */
+            --accent-3: #fcd34d; /* Amarelo para Clima */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 2rem;
+            position: relative;
+        }
+
+        /* Ambient Background Glows */
+        body::before, body::after {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: -1;
+            opacity: 0.3;
+            animation: float 10s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        body::before {
+            background: radial-gradient(circle, rgba(236,72,153,0.3) 0%, rgba(0,0,0,0) 70%);
+            top: -200px;
+            left: -100px;
+        }
+
+        body::after {
+            background: radial-gradient(circle, rgba(139,92,246,0.3) 0%, rgba(0,0,0,0) 70%);
+            bottom: -200px;
+            right: -100px;
+            animation-delay: -5s;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* RELÓGIO */
+        .clock-container {
+            position: absolute;
+            top: 2rem;
+            right: 2.5rem;
+            text-align: right;
+            z-index: 10;
+        }
+
+        .clock-time {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1;
+            background: linear-gradient(135deg, #ffffff, #a1a1aa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .clock-date {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+            font-weight: 300;
+            text-transform: capitalize;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 2rem;
+            margin-bottom: 4rem;
+            z-index: 1;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ffffff, #a1a1aa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -1px;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            font-weight: 300;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            width: 100%;
+            max-width: 1100px;
+            z-index: 1;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 2.5rem 2rem;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+        }
+
+        .card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8);
+        }
+
+        .card:hover::after {
+            opacity: 1;
+        }
+
+        .icon-wrapper {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .icon-wrapper::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            opacity: 0.2;
+            transition: opacity 0.3s ease;
+        }
+        
+        .card:hover .icon-wrapper::before {
+            opacity: 0.3;
+        }
+
+        .card-1 .icon-wrapper::before { background-color: var(--accent-1); }
+        .card-2 .icon-wrapper::before { background-color: var(--accent-2); }
+        .card-3 .icon-wrapper::before { background-color: var(--accent-3); }
+
+        .card-1 .icon-wrapper { color: var(--accent-1); box-shadow: 0 0 20px rgba(236,72,153,0.15); }
+        .card-2 .icon-wrapper { color: var(--accent-2); box-shadow: 0 0 20px rgba(248,250,252,0.15); }
+        .card-3 .icon-wrapper { color: var(--accent-3); box-shadow: 0 0 20px rgba(252,211,77,0.15); }
+
+        .card-title {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 400;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 3.5rem;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 1rem;
+        }
+
+        /* Estilo especial para o texto da Citação */
+        .quote-text {
+            font-size: 1.25rem !important;
+            font-weight: 300 !important;
+            font-style: italic;
+            color: #f1f5f9;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            line-height: 1.5;
+        }
+
+        .card-2 .card-value {
+            background: linear-gradient(135deg, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .card-3 .card-value {
+            background: linear-gradient(135deg, #ffffff, #fef08a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .card-trend {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .trend-up { color: #10b981; }
+        .trend-neutral { color: #f59e0b; }
+        .trend-pink { color: #f472b6; }
+        .trend-down { color: #ef4444; }
+
+        .trend-text {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            opacity: 0.8;
+        }
+
+        .card-1::before { background: linear-gradient(90deg, transparent, var(--accent-1), transparent); }
+        .card-2::before { background: linear-gradient(90deg, transparent, var(--accent-2), transparent); }
+        .card-3::before { background: linear-gradient(90deg, transparent, var(--accent-3), transparent); }
+
+        /* =========================================
+           ESTILOS DO HUB PESSOAL 
+           ========================================= */
+        .hub-section {
+            width: 100%;
+            max-width: 1100px;
+            margin-top: 3rem;
+            margin-bottom: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 3rem;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 1s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hub-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ec4899, #8b5cf6, #3b82f6);
+        }
+
+        .hub-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 2rem;
+        }
+
+        .hub-title h2 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .hub-title p {
+            font-size: 1.1rem;
+            color: #93c5fd;
+            font-weight: 500;
+            line-height: 1.5;
+        }
+
+        .linkedin-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.8rem;
+            background: #0a66c2;
+            color: #ffffff;
+            text-decoration: none;
+            padding: 0.8rem 1.8rem;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(10, 102, 194, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .linkedin-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(10, 102, 194, 0.5);
+            background: #0077b5;
+        }
+
+        .hub-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+        }
+
+        @media (max-width: 768px) {
+            .hub-grid { grid-template-columns: 1fr; }
+            .hub-section { padding: 2rem; }
+            .clock-container { position: static; text-align: center; margin-bottom: 2rem; }
+        }
+
+        .hub-block h3 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 1.1rem;
+        }
+
+        .hub-block h3 svg {
+            color: #8b5cf6;
+        }
+
+        .hub-block p {
+            font-size: 1.05rem;
+            color: #cbd5e1;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+            font-weight: 300;
+        }
+
+        .skills-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+        }
+
+        .skill-tag {
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            color: #93c5fd;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            cursor: default;
+        }
+
+        .skill-tag:hover {
+            background: rgba(59, 130, 246, 0.35);
+            border-color: rgba(59, 130, 246, 0.6);
+            color: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        .competencies-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .competencies-list li {
+            font-size: 1.05rem;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            background: rgba(255,255,255,0.03);
+            padding: 0.8rem 1.2rem;
+            border-radius: 12px;
+            transition: background 0.2s ease;
+            font-weight: 400;
+        }
+
+        .competencies-list li:hover {
+            background: rgba(255,255,255,0.08);
+        }
+
+        .education-timeline {
+            position: relative;
+            padding-left: 1.5rem;
+            border-left: 2px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 1.8rem;
+            margin-top: 1.5rem;
+        }
+
+        .edu-item {
+            position: relative;
+        }
+
+        .edu-item::before {
+            content: '';
+            position: absolute;
+            left: -1.87rem;
+            top: 0.35rem;
+            width: 12px;
+            height: 12px;
+            background: #8b5cf6;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.8);
+        }
+
+        .edu-item h4 {
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 0.3rem;
+            font-weight: 600;
+        }
+
+        .edu-item span {
+            display: block;
+            font-size: 1rem;
+            color: #cbd5e1;
+            font-weight: 300;
+        }
+
+        .edu-item .edu-date {
+            display: inline-block;
+            font-size: 0.85rem;
+            color: #a78bfa;
+            font-weight: 600;
+            margin-top: 0.4rem;
+            background: rgba(139, 92, 246, 0.15);
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Relógio Local (São Paulo) -->
+    <div class="clock-container">
+        <div class="clock-time" id="clock-time">00:00:00</div>
+        <div class="clock-date" id="clock-date">Carregando data...</div>
+    </div>
+
+    <header class="header">
+        <h1>Personal Dashboard</h1>
+        <p>Visão unificada da minha produtividade, estudos e rotina</p>
+    </header>
+
+    <main class="dashboard">
+        <!-- Card 1: Citação Tech do Dia -->
+        <article class="card card-1" id="card-quote">
+            <div class="icon-wrapper">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    <path d="M3 15v4h4"></path>
+                    <path d="M7 19v-4"></path>
+                </svg>
+            </div>
+            <h2 class="card-title">Citação Tech</h2>
+            <div class="card-value quote-text" id="quote-text">Buscando inspiração...</div>
+            <div class="card-trend">
+                <span class="trend-pink" id="quote-author-icon">✒️</span>
+                <span class="trend-text" id="quote-author">Autor</span>
+            </div>
+        </article>
+
+        <!-- Card 2: Repositórios GitHub -->
+        <article class="card card-2" id="card-github">
+            <div class="icon-wrapper">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+                </svg>
+            </div>
+            <h2 class="card-title">Repositórios Públicos</h2>
+            <div class="card-value">...</div>
+            <div class="card-trend">
+                <span class="trend-neutral" id="github-trend-icon">@</span>
+                <span class="trend-text" id="github-trend-text">GitHub: prihissung</span>
+            </div>
+        </article>
+
+        <!-- Card 3: Clima/Tempo (São Paulo) -->
+        <article class="card card-3" id="card-weather">
+            <div class="icon-wrapper">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+            </div>
+            <h2 class="card-title">Clima SP (Capital)</h2>
+            <div class="card-value">...°C</div>
+            <div class="card-trend">
+                <span class="trend-up" id="weather-trend-icon">☁</span>
+                <span class="trend-text" id="weather-trend-text">Atualizando...</span>
+            </div>
+        </article>
+    </main>
+
+    <!-- SEÇÃO HUB PESSOAL -->
+    <section class="hub-section">
+        <div class="hub-header">
+            <div class="hub-title">
+                <h2>Priscilla Hissung</h2>
+                <p>Desenvolvedora Back-End C# .NET | Oracle PL/SQL | AWS | Dados & Integrações</p>
+            </div>
+            <a href="https://www.linkedin.com/in/priscillahissung" target="_blank" rel="noopener noreferrer" class="linkedin-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+                </svg>
+                Conectar no LinkedIn
+            </a>
+        </div>
+
+        <div class="hub-grid">
+            <!-- Coluna Esquerda: Resumo e Formação -->
+            <div class="hub-column">
+                <div class="hub-block">
+                    <h3>
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> 
+                        Sobre Mim
+                    </h3>
+                    <p>Desenvolvedora Back-End com experiência em desenvolvimento, manutenção e evolução de sistemas corporativos utilizando C#/.NET, APIs REST e bancos de dados relacionais. Atuo na construção de soluções focadas em performance, escalabilidade e estabilidade, participando desde a análise de requisitos até a entrega em produção.</p>
+                    <p>Tenho experiência no desenvolvimento de novas funcionalidades e sustentação de aplicações legadas, realizando análise e otimização de queries, procedures e estruturas Oracle PL/SQL, buscando maior eficiência e qualidade dos sistemas.</p>
+                    <p>Também atuo com extração, análise e visualização de dados, transformando informações em dashboards e indicadores para apoiar tomadas de decisão.</p>
+                </div>
+
+                <div class="hub-block" style="margin-top: 2.5rem;">
+                    <h3>
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg> 
+                        Formação Acadêmica
+                    </h3>
+                    <div class="education-timeline">
+                        <div class="edu-item">
+                            <h4>Pós-Graduação em Inteligência Artificial e Ciência de Dados</h4>
+                            <span>Universidade Anhembi Morumbi</span>
+                            <div class="edu-date">2025 – 2026</div>
+                        </div>
+                        <div class="edu-item">
+                            <h4>Pedagogia</h4>
+                            <span>UNIVESP</span>
+                            <div class="edu-date">Ago/2017 – Jul/2021</div>
+                        </div>
+                        <div class="edu-item">
+                            <h4>Pós-Graduação em Banco de Dados e Business Intelligence</h4>
+                            <span>Universidade Cruzeiro do Sul</span>
+                            <div class="edu-date">2019 – 2020</div>
+                        </div>
+                        <div class="edu-item">
+                            <h4>Análise e Desenvolvimento de Sistemas</h4>
+                            <span>Centro Universitário FMU | FIAM-FAAM</span>
+                            <div class="edu-date">2013 – 2015</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna Direita: Habilidades e Competências -->
+            <div class="hub-column">
+                <div class="hub-block">
+                    <h3>
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg> 
+                        Stacks e Tecnologias
+                    </h3>
+                    <div class="skills-container">
+                        <span class="skill-tag">C# / .NET</span>
+                        <span class="skill-tag">APIs REST</span>
+                        <span class="skill-tag">Oracle PL/SQL</span>
+                        <span class="skill-tag">SQL</span>
+                        <span class="skill-tag">AWS</span>
+                        <span class="skill-tag">Git / GitLab</span>
+                        <span class="skill-tag">Azure DevOps</span>
+                        <span class="skill-tag">Pipelines e Releases</span>
+                        <span class="skill-tag">Power BI</span>
+                        <span class="skill-tag">Metodologias Ágeis (Scrum)</span>
+                    </div>
+                </div>
+
+                <div class="hub-block" style="margin-top: 2.5rem;">
+                    <h3>
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg> 
+                        Competências Principais
+                    </h3>
+                    <ul class="competencies-list">
+                        <li>🚀 Desenvolvimento Back-End</li>
+                        <li>📊 Análise de Dados</li>
+                        <li>⚙️ Integração entre sistemas</li>
+                        <li>🗄️ Banco de Dados Oracle</li>
+                        <li>📈 Performance e otimização</li>
+                        <li>🔄 CI/CD e automação de deploy</li>
+                        <li>🤝 Trabalho em equipe e metodologias ágeis</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Script Lógica do Dashboard -->
+    <script>
+        // ======= 1. RELÓGIO (SÃO PAULO) =======
+        function updateClock() {
+            const timeEl = document.getElementById('clock-time');
+            const dateEl = document.getElementById('clock-date');
+            const now = new Date();
+            
+            const timeString = now.toLocaleTimeString('pt-BR', { 
+                timeZone: 'America/Sao_Paulo',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+            const dateString = now.toLocaleDateString('pt-BR', {
+                timeZone: 'America/Sao_Paulo',
+                weekday: 'long', day: 'numeric', month: 'long'
+            });
+
+            timeEl.innerText = timeString;
+            dateEl.innerText = dateString;
+        }
+        setInterval(updateClock, 1000);
+        updateClock(); 
+
+        // ======= 2. CITAÇÃO TECH (Gerador Interno Curado) =======
+        const techQuotes = [
+            { text: "Qualquer um pode escrever um código que o computador entenda. Bons programadores escrevem códigos que humanos entendam.", author: "Martin Fowler" },
+            { text: "Simplicidade é a alma da eficiência no desenvolvimento de software.", author: "Austin Freeman" },
+            { text: "Primeiro, resolva o problema. Depois, escreva o código.", author: "John Johnson" },
+            { text: "Falar é fácil. Me mostre o código.", author: "Linus Torvalds" },
+            { text: "Programação não é sobre o que você sabe, é sobre o que você consegue descobrir.", author: "Chris Pine" },
+            { text: "A única maneira de aprender uma nova linguagem de programação é escrevendo programas nela.", author: "Dennis Ritchie" },
+            { text: "Código limpo sempre parece que foi escrito por alguém que se importava.", author: "Robert C. Martin" },
+            { text: "Antes de o software ser reutilizável, ele primeiro tem que ser utilizável.", author: "Ralph Johnson" },
+            { text: "A função de um bom software é fazer o complexo parecer simples.", author: "Grady Booch" },
+            { text: "Não documente o problema na arquitetura, corrija-o no código.", author: "Atli Björgvin" }
+        ];
+
+        function fetchTechQuote() {
+            // Sorteia a citação baseada no dia do ano, garantindo uma nova a cada dia
+            const today = new Date();
+            const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
+            const quoteIndex = dayOfYear % techQuotes.length;
+            
+            const selected = techQuotes[quoteIndex];
+            
+            document.getElementById('quote-text').innerText = `"${selected.text}"`;
+            document.getElementById('quote-author').innerText = selected.author;
+        }
+
+        // ======= 3. GITHUB API =======
+        async function fetchGitHubData() {
+            const githubValueEl = document.querySelector('#card-github .card-value');
+            try {
+                const response = await fetch('https://api.github.com/users/prihissung');
+                if (response.ok) {
+                    const data = await response.json();
+                    githubValueEl.innerText = data.public_repos;
+                } else {
+                    githubValueEl.innerText = 'Erro';
+                }
+            } catch (error) {
+                console.error("Erro ao buscar GitHub:", error);
+                githubValueEl.innerText = 'Erro';
+            }
+        }
+
+        // ======= 4. CLIMA (OPEN-METEO) =======
+        async function fetchWeatherData() {
+            const weatherValueEl = document.querySelector('#card-weather .card-value');
+            const weatherTrendTextEl = document.getElementById('weather-trend-text');
+
+            const lat = -23.5505;
+            const lon = -46.6333;
+
+            try {
+                const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+                if (response.ok) {
+                    const data = await response.json();
+                    const temp = Math.round(data.current_weather.temperature);
+                    weatherValueEl.innerText = `${temp}°C`;
+                    weatherTrendTextEl.innerText = `Sensação: Atual`;
+                } else {
+                    weatherValueEl.innerText = 'Erro';
+                    weatherTrendTextEl.innerText = 'Falha';
+                }
+            } catch (error) {
+                console.error("Erro ao buscar Clima:", error);
+                weatherValueEl.innerText = 'Erro';
+            }
+        }
+
+        // ======= INICIALIZAÇÃO =======
+        window.onload = function() {
+            fetchTechQuote();
+            fetchGitHubData();
+            fetchWeatherData();
+        };
+    </script>
+</body>
+</html>
